@@ -8,13 +8,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun TipsScreen(
-    tipsViewModel: TipsViewModel = viewModel()
+    tipsViewModel: TipsViewModel = koinViewModel()
 ) {
-    val state by tipsViewModel.uiState.collectAsState()
+    val state by tipsViewModel.uiState.collectAsStateWithLifecycle()
 
     when (val currentState = state) {
 
@@ -44,7 +45,9 @@ fun TipsScreen(
                                 text = tip.text,
                                 style = MaterialTheme.typography.bodyLarge
                             )
+
                             Spacer(modifier = Modifier.height(8.dp))
+
                             Text(
                                 text = "— ${tip.author}",
                                 style = MaterialTheme.typography.bodySmall

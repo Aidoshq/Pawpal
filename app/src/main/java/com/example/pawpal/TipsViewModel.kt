@@ -2,7 +2,6 @@ package com.example.pawpal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.pawpal.data.repository.TipsRepositoryImpl
 import com.example.pawpal.domain.model.Tip
 import com.example.pawpal.domain.repository.TipsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
 sealed interface TipsUiState {
+
     data object Loading : TipsUiState
 
     data class Success(
@@ -23,7 +23,7 @@ sealed interface TipsUiState {
 }
 
 class TipsViewModel(
-    private val repository: TipsRepository = TipsRepositoryImpl()
+    private val repository: TipsRepository
 ) : ViewModel() {
 
     private val _uiState =

@@ -1,8 +1,11 @@
 package com.example.pawpal
 
 import android.app.Application
-import org.koin.android.ext.koin.androidContext
+import com.example.pawpal.di.appModule
+import com.example.pawpal.di.networkModule
 import org.koin.core.context.startKoin
+import org.koin.android.ext.koin.androidContext
+import org.koin.android.ext.koin.androidLogger
 
 class PawPalApplication : Application() {
 
@@ -10,10 +13,12 @@ class PawPalApplication : Application() {
         super.onCreate()
 
         startKoin {
+            androidLogger()
             androidContext(this@PawPalApplication)
 
             modules(
                 firebaseModule,
+                networkModule,
                 appModule
             )
         }

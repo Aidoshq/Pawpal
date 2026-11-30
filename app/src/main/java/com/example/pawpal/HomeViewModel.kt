@@ -1,8 +1,7 @@
 package com.example.pawpal
 
-import android.app.Application
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,10 +10,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class HomeViewModel(
-    application: Application
-) : AndroidViewModel(application) {
-
-    private val repository = PetRepository(application)
+    private val repository: PetRepository
+) : ViewModel() {
 
     private var allPets: List<Pet> = emptyList()
 
@@ -97,7 +94,9 @@ class HomeViewModel(
         val sorted = if (state.sortAscending) {
             filtered.sortedBy { it.name.lowercase() }
         } else {
-            filtered.sortedByDescending { it.name.lowercase() }
+            filtered.sortedByDescending {
+                it.name.lowercase()
+            }
         }
 
         _uiState.update {
@@ -115,7 +114,9 @@ class HomeViewModel(
     }
 
     fun deletePet(petId: Int) {
-        allPets = allPets.filterNot { it.id == petId }
+        allPets = allPets.filterNot {
+            it.id == petId
+        }
         saveAndRefresh()
     }
 
@@ -136,6 +137,7 @@ class HomeViewModel(
         repository.shouldFail = false
         loadPets()
     }
+
     override fun onCleared() {
         Log.d("PawPalLifecycle", "HomeViewModel cleared")
         super.onCleared()
