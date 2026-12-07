@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "animal": "All",
+    "category": "Nutrition",
+    "title": "Fresh water",
+    "text": "Provide clean drinking water throughout the day."
+  },
+  {
+    "id": 2,
+    "animal": "All",
+    "category": "Hygiene",
+    "title": "Clean bowls",
+    "text": "Wash food and water bowls regularly."
+  },
+  {
+    "id": 3,
+    "animal": "All",
+    "category": "Health",
+    "title": "Veterinary visits",
+    "text": "Schedule preventive checkups with your veterinarian."
+  },
+  {
+    "id": 4,
+    "animal": "All",
+    "category": "Safety",
+    "title": "Safe home",
+    "text": "Keep cleaning products and medicines away from pets."
+  },
+  {
+    "id": 5,
+    "animal": "All",
+    "category": "Nutrition",
+    "title": "Balanced diet",
+    "text": "Choose food suitable for your pet's species, age and health."
+  },
+  {
+    "id": 6,
+    "animal": "All",
+    "category": "Health",
+    "title": "Watch for changes",
+    "text": "Contact a veterinarian if your pet has unusual changes in appetite or behavior."
+  },
+  {
+    "id": 7,
+    "animal": "All",
+    "category": "Comfort",
+    "title": "Resting area",
+    "text": "Provide a quiet and comfortable place to rest."
+  },
+  {
+    "id": 8,
+    "animal": "Dogs",
+    "category": "Activity",
+    "title": "Daily walks",
+    "text": "Choose walks suitable for your dog's age and health."
+  },
+  {
+    "id": 9,
+    "animal": "Dogs",
+    "category": "Training",
+    "title": "Positive training",
+    "text": "Reward good behavior with praise and suitable treats."
+  },
+  {
+    "id": 10,
+    "animal": "Dogs",
+    "category": "Grooming",
+    "title": "Brush the coat",
+    "text": "Brush your dog's coat regularly according to its coat type."
+  },
+  {
+    "id": 11,
+    "animal": "Dogs",
+    "category": "Safety",
+    "title": "Avoid hot pavement",
+    "text": "Avoid walking your dog on dangerously hot surfaces."
+  },
+  {
+    "id": 12,
+    "animal": "Dogs",
+    "category": "Health",
+    "title": "Dental care",
+    "text": "Ask your veterinarian about a suitable dental care routine."
+  },
+  {
+    "id": 13,
+    "animal": "Cats",
+    "category": "Hygiene",
+    "title": "Clean litter box",
+    "text": "Remove waste from the litter box daily."
+  },
+  {
+    "id": 14,
+    "animal": "Cats",
+    "category": "Activity",
+    "title": "Interactive play",
+    "text": "Encourage daily play with safe toys."
+  },
+  {
+    "id": 15,
+    "animal": "Cats",
+    "category": "Comfort",
+    "title": "Scratching posts",
+    "text": "Provide suitable scratching surfaces and resting places."
+  },
+  {
+    "id": 16,
+    "animal": "Cats",
+    "category": "Safety",
+    "title": "Safe windows",
+    "text": "Secure windows and balconies to prevent falls."
+  },
+  {
+    "id": 17,
+    "animal": "Rabbits",
+    "category": "Nutrition",
+    "title": "Fresh hay",
+    "text": "Provide constant access to suitable grass hay."
+  },
+  {
+    "id": 18,
+    "animal": "Rabbits",
+    "category": "Activity",
+    "title": "Room to move",
+    "text": "Provide a spacious and safe exercise area."
+  },
+  {
+    "id": 19,
+    "animal": "Rabbits",
+    "category": "Comfort",
+    "title": "Quiet shelter",
+    "text": "Provide a hiding place where your rabbit feels secure."
+  },
+  {
+    "id": 20,
+    "animal": "Rabbits",
+    "category": "Hygiene",
+    "title": "Clean enclosure",
+    "text": "Keep bedding and living areas clean and dry."
+  }
+]
