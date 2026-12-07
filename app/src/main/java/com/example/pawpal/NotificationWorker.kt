@@ -1,5 +1,6 @@
-
 package com.example.pawpal
+
+import com.example.pawpal.domain.model.Pet
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -13,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 
 class NotificationWorker(
     appContext: Context,
@@ -21,15 +23,17 @@ class NotificationWorker(
 
     override suspend fun doWork(): Result {
         return try {
+
             val title = inputData.getString("title")
                 ?: return Result.failure()
 
             val petName = inputData.getString("petName")
                 ?: return Result.failure()
 
-            val taskId = inputData.getInt("taskId", -1)
+            val taskId = inputData.getString("taskId")
+                ?: return Result.failure()
 
-            if (taskId == -1) {
+            if (taskId.isBlank()) {
                 return Result.failure()
             }
 
@@ -46,6 +50,7 @@ class NotificationWorker(
                     "PawPalNotifications",
                     "Notification permission denied"
                 )
+
                 return Result.success()
             }
 
@@ -62,7 +67,11 @@ class NotificationWorker(
 
             NotificationManagerCompat.from(
                 applicationContext
-            ).notify(taskId, notification)
+            ).notify(
+                taskId,
+                0,
+                notification
+            )
 
             Log.d(
                 "PawPalNotifications",
@@ -71,18 +80,25 @@ class NotificationWorker(
 
             Result.success()
 
+        } catch (e: CancellationException) {
+            throw e
+
         } catch (e: Exception) {
+
             Log.e(
                 "PawPalNotifications",
                 "Notification failed",
                 e
             )
+
             Result.failure()
         }
     }
 
     private fun createNotificationChannel() {
+
         if (Build.VERSION.SDK_INT >= 26) {
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Pet Care Reminders",

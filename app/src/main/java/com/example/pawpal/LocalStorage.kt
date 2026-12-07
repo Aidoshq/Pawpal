@@ -1,5 +1,11 @@
 package com.example.pawpal
 
+import com.example.pawpal.domain.model.pets
+
+import com.example.pawpal.domain.model.CareTask
+
+import com.example.pawpal.domain.model.Pet
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +27,7 @@ object LocalStorage {
         val jsonArray = JSONArray()
 
         pets.forEach { pet ->
+
             val jsonObject = JSONObject()
 
             jsonObject.put("id", pet.id)
@@ -79,7 +86,7 @@ object LocalStorage {
                 jsonArray.getJSONObject(i)
 
             val pet = Pet(
-                id = item.getInt("id"),
+                id = item.getString("id"),
                 name = item.getString("name"),
                 type = item.getString("type"),
                 age = item.getString("age"),
@@ -103,6 +110,7 @@ object LocalStorage {
         val jsonArray = JSONArray()
 
         tasks.forEach { task ->
+
             val jsonObject = JSONObject()
 
             jsonObject.put("id", task.id)
@@ -110,6 +118,7 @@ object LocalStorage {
             jsonObject.put("title", task.title)
             jsonObject.put("time", task.time)
             jsonObject.put("notes", task.notes)
+
             jsonObject.put(
                 "isCompleted",
                 task.isCompleted
@@ -165,8 +174,8 @@ object LocalStorage {
                 jsonArray.getJSONObject(i)
 
             val task = CareTask(
-                id = item.getInt("id"),
-                petId = item.getInt("petId"),
+                id = item.getString("id"),
+                petId = item.getString("petId"),
                 title = item.getString("title"),
                 time = item.getString("time"),
                 notes = item.getString("notes"),

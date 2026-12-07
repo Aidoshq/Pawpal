@@ -1,5 +1,12 @@
 package com.example.pawpal
 
+import com.example.pawpal.domain.model.CareTask
+
+import com.example.pawpal.domain.model.Pet
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -18,20 +25,33 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-// import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.pawpal.ui.theme.PawPalTheme
+import com.example.pawpal.presentation.screen.AddPetScreen
+import com.example.pawpal.presentation.screen.LoginScreen
+import com.example.pawpal.presentation.screen.CareTaskScreen
+import com.example.pawpal.presentation.screen.DetailScreen
+import com.example.pawpal.presentation.screen.CompletedTasksScreen
+import com.example.pawpal.presentation.screen.NearMeScreen
+import com.example.pawpal.presentation.screen.TipsScreen
+import com.example.pawpal.presentation.navigation.HomeRoute
+import com.example.pawpal.presentation.viewmodel.HomeViewModel
+import com.example.pawpal.presentation.viewmodel.LoginViewModel
+import com.example.pawpal.presentation.viewmodel.TasksViewModel
+import com.example.pawpal.presentation.theme.PawPalTheme
 import org.koin.androidx.compose.koinViewModel
 
 class MainActivity : ComponentActivity() {
@@ -106,9 +126,26 @@ fun PawPalMainContent(
     val context = LocalContext.current
     val navController = rememberNavController()
 
+    // Separate ViewModels for each authenticated session
+
+    val sessionOwner = remember {
+        object : ViewModelStoreOwner {
+            override val viewModelStore = ViewModelStore()
+        }
+    }
+
+    DisposableEffect(sessionOwner) {
+        onDispose {
+            sessionOwner.viewModelStore.clear()
+        }
+    }
+
+    // Notification permission
+
     var notificationPermissionGranted by remember {
         mutableStateOf(
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            Build.VERSION.SDK_INT <
+                    Build.VERSION_CODES.TIRAMISU ||
                     ContextCompat.checkSelfPermission(
                         context,
                         Manifest.permission.POST_NOTIFICATIONS
@@ -139,7 +176,8 @@ fun PawPalMainContent(
     LaunchedEffect(Unit) {
 
         if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.TIRAMISU &&
             !notificationPermissionGranted
         ) {
             notificationPermissionLauncher.launch(
@@ -148,28 +186,35 @@ fun PawPalMainContent(
         }
     }
 
-    val homeViewModel: HomeViewModel = koinViewModel() //измена
+    // Koin Dependency Injection
 
-    val petList = remember {
-        mutableStateListOf<Pet>().apply {
-            addAll(
-                LocalStorage.loadPets(context) ?: pets
-            )
-        }
-    }
+    val homeViewModel: HomeViewModel = koinViewModel(
+        viewModelStoreOwner = sessionOwner
+    )
 
-    val taskList = remember {
-        mutableStateListOf<CareTask>().apply {
-            addAll(
-                LocalStorage.loadTasks(context) ?: careTasks
-            )
-        }
-    }
+    val tasksViewModel: TasksViewModel = koinViewModel(
+        viewModelStoreOwner = sessionOwner
+    )
+
+    // Firestore reactive data
+
+    val petList by homeViewModel.allPets
+        .collectAsStateWithLifecycle()
+
+    val homeState by homeViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    val tasksState by tasksViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    val taskList = tasksState.tasks
 
     NavHost(
         navController = navController,
         startDestination = "home"
     ) {
+
+        // HOME SCREEN
 
         composable("home") {
 
@@ -189,7 +234,20 @@ fun PawPalMainContent(
                 ) {
 
                     SignOutButton(
-                        onSignOut = onSignOut
+                        onSignOut = {
+
+                            taskList.forEach { task ->
+
+                                ReminderScheduler.cancelReminder(
+                                    context,
+                                    task.id
+                                )
+                            }
+
+                            sessionOwner.viewModelStore.clear()
+
+                            onSignOut()
+                        }
                     )
                 }
 
@@ -201,6 +259,7 @@ fun PawPalMainContent(
                         homeViewModel = homeViewModel,
 
                         onPetClick = { petId ->
+
                             navController.navigate(
                                 "detail/$petId"
                             )
@@ -222,6 +281,8 @@ fun PawPalMainContent(
             }
         }
 
+        // NEAR ME SCREEN
+
         composable("nearMe") {
 
             NearMeScreen(
@@ -230,6 +291,8 @@ fun PawPalMainContent(
                 }
             )
         }
+
+        // ADD PET SCREEN
 
         composable("addPet") {
 
@@ -241,44 +304,129 @@ fun PawPalMainContent(
 
                 onSavePet = { name, type, breed, age ->
 
-                    val newId =
-                        (petList.maxOfOrNull { it.id } ?: 0) + 1
-
                     val newPet = Pet(
-                        id = newId,
                         name = name,
                         type = type,
-                        age = age,
-                        breed = breed
+                        breed = breed,
+                        age = age
                     )
 
-                    petList.add(newPet)
+                    // Firestore generates the document ID
 
                     homeViewModel.addPet(newPet)
-
-                    LocalStorage.savePets(
-                        context,
-                        petList
-                    )
 
                     navController.popBackStack()
                 }
             )
         }
 
+        // EDIT PET SCREEN
+
+        composable(
+            route = "editPet/{petId}",
+            arguments = listOf(
+                navArgument("petId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+
+            val petId =
+                backStackEntry.arguments?.getString("petId")
+
+            val pet = petList.find { it.id == petId }
+
+            if (pet != null) {
+
+                var isSaving by remember {
+                    mutableStateOf(false)
+                }
+
+                var editError by remember {
+                    mutableStateOf<String?>(null)
+                }
+
+                AddPetScreen(
+                    existingPet = pet,
+                    isSaving = isSaving,
+                    errorMessage = editError,
+
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+
+                    onSavePet = { name, type, breed, age ->
+
+                        isSaving = true
+                        editError = null
+
+                        val updatedPet = pet.copy(
+                            name = name.trim(),
+                            type = type.trim(),
+                            breed = breed.trim(),
+                            age = age.trim()
+                        )
+
+                        homeViewModel.updatePet(
+                            pet = updatedPet,
+                            onSuccess = {
+                                isSaving = false
+                                if (navController.currentBackStackEntry ==
+                                    backStackEntry
+                                ) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onError = { message ->
+                                isSaving = false
+                                editError = message
+                            }
+                        )
+                    }
+                )
+
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (homeState.isLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text(homeState.error ?: "Pet unavailable")
+
+                        TextButton(onClick = homeViewModel::onRetry) {
+                            Text("Retry")
+                        }
+
+                        TextButton(onClick = {
+                            navController.popBackStack()
+                        }) {
+                            Text("Go back")
+                        }
+                    }
+                }
+            }
+        }
+
+        // PET DETAILS SCREEN
+
         composable(
             route = "detail/{petId}",
 
             arguments = listOf(
                 navArgument("petId") {
-                    type = NavType.IntType
+                    type = NavType.StringType
                 }
             )
 
         ) { backStackEntry ->
 
             val petId =
-                backStackEntry.arguments?.getInt("petId")
+                backStackEntry.arguments?.getString("petId")
 
             val pet = petList.find {
                 it.id == petId
@@ -286,119 +434,252 @@ fun PawPalMainContent(
 
             if (pet != null) {
 
-                DetailScreen(
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
 
-                    pet = pet,
+                    if (tasksState.isLoading) {
 
-                    tasks = taskList,
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    tasksState.error?.let { error ->
+
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(16.dp)
+                        )
+
+                        TextButton(
+                            onClick = tasksViewModel::onRetry
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+
+                        DetailScreen(
+
+                            pet = pet,
+
+                            tasks = taskList,
+
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+
+                            onAddTaskClick = {
+
+                                navController.navigate(
+                                    "addTask/${pet.id}"
+                                )
+                            },
+
+                            onTaskClick = { taskId ->
+
+                                navController.navigate(
+                                    "editTask/${pet.id}/$taskId"
+                                )
+                            },
+
+                            onTaskCompletedChange = { taskId, completed ->
+
+                                val task = taskList.find {
+
+                                    it.id == taskId &&
+                                            it.petId == pet.id
+                                }
+
+                                if (task != null) {
+
+                                    tasksViewModel.completeTask(
+                                        taskId = taskId,
+                                        completed = completed
+                                    ) {
+
+                                        if (completed) {
+
+                                            ReminderScheduler.cancelReminder(
+                                                context,
+                                                taskId
+                                            )
+
+                                        } else {
+
+                                            ReminderScheduler.scheduleReminder(
+                                                context,
+                                                task.copy(
+                                                    isCompleted = false
+                                                ),
+                                                pet.name
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+
+                            onEditPet = {
+                                navController.navigate(
+                                    "editPet/${pet.id}"
+                                )
+                            },
+
+                            onCompletedTasksClick = {
+                                navController.navigate(
+                                    "completedTasks/${pet.id}"
+                                )
+                            },
+
+                            onDeletePet = {
+
+                                taskList
+                                    .filter {
+                                        it.petId == pet.id
+                                    }
+                                    .forEach { task ->
+
+                                        ReminderScheduler.cancelReminder(
+                                            context,
+                                            task.id
+                                        )
+                                    }
+
+                                homeViewModel.deletePet(pet.id)
+
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+                }
+
+            } else {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    if (homeState.isLoading) {
+
+                        CircularProgressIndicator()
+
+                    } else {
+
+                        Text(
+                            text = homeState.error
+                                ?: "Pet unavailable"
+                        )
+
+                        TextButton(
+                            onClick = {
+                                navController.popBackStack()
+                            }
+                        ) {
+                            Text("Go back")
+                        }
+                    }
+                }
+            }
+        }
+
+        // COMPLETED TASKS SCREEN
+
+        composable(
+            route = "completedTasks/{petId}",
+            arguments = listOf(
+                navArgument("petId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { entry ->
+
+            val petId = entry.arguments?.getString("petId")
+            val pet = petList.find { it.id == petId }
+
+            if (pet != null) {
+
+                CompletedTasksScreen(
+                    petName = pet.name,
+                    tasks = taskList.filter {
+                        it.petId == pet.id
+                    },
+                    isLoading = tasksState.isLoading,
+                    error = tasksState.error,
 
                     onBackClick = {
                         navController.popBackStack()
                     },
 
-                    onAddTaskClick = {
-                        navController.navigate(
-                            "addTask/${pet.id}"
-                        )
-                    },
+                    onRetry = tasksViewModel::onRetry,
 
-                    onTaskClick = { taskId ->
-                        navController.navigate(
-                            "editTask/${pet.id}/$taskId"
-                        )
-                    },
+                    onRestore = { taskId ->
 
-                    onTaskCompletedChange = { taskId, completed ->
-
-                        val index = taskList.indexOfFirst {
+                        val task = taskList.find {
                             it.id == taskId &&
-                                    it.petId == pet.id
+                                it.petId == pet.id
                         }
 
-                        if (index != -1) {
+                        if (task != null) {
 
-                            taskList[index] =
-                                taskList[index].copy(
-                                    isCompleted = completed
-                                )
-
-                            LocalStorage.saveTasks(
-                                context,
-                                taskList
-                            )
-
-                            if (completed) {
-
-                                ReminderScheduler.cancelReminder(
-                                    context,
-                                    taskId
-                                )
-
-                            } else {
-
+                            tasksViewModel.completeTask(
+                                taskId = taskId,
+                                completed = false
+                            ) {
                                 ReminderScheduler.scheduleReminder(
                                     context,
-                                    taskList[index],
+                                    task.copy(isCompleted = false),
                                     pet.name
                                 )
                             }
                         }
-                    },
-
-                    onDeletePet = {
-
-                        taskList
-                            .filter {
-                                it.petId == pet.id
-                            }
-                            .forEach { task ->
-
-                                ReminderScheduler.cancelReminder(
-                                    context,
-                                    task.id
-                                )
-                            }
-
-                        taskList.removeAll {
-                            it.petId == pet.id
-                        }
-
-                        petList.removeAll {
-                            it.id == pet.id
-                        }
-
-                        homeViewModel.deletePet(pet.id)
-
-                        LocalStorage.savePets(
-                            context,
-                            petList
-                        )
-
-                        LocalStorage.saveTasks(
-                            context,
-                            taskList
-                        )
-
-                        navController.popBackStack()
                     }
                 )
+
+            } else {
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (homeState.isLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text(homeState.error ?: "Pet unavailable")
+                        TextButton(onClick = {
+                            navController.popBackStack()
+                        }) {
+                            Text("Go back")
+                        }
+                    }
+                }
             }
         }
 
-        composable(
+        // ADD CARE TASK SCREEN
 
+        composable(
             route = "addTask/{petId}",
 
             arguments = listOf(
                 navArgument("petId") {
-                    type = NavType.IntType
+                    type = NavType.StringType
                 }
             )
 
         ) { backStackEntry ->
 
             val petId =
-                backStackEntry.arguments?.getInt("petId")
+                backStackEntry.arguments?.getString("petId")
 
             val pet = petList.find {
                 it.id == petId
@@ -406,79 +687,111 @@ fun PawPalMainContent(
 
             if (pet != null) {
 
-                CareTaskScreen(
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
 
-                    pet = pet,
+                    tasksState.error?.let { error ->
 
-                    existingTask = null,
-
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
-
-                    onSaveTask = { title, time, notes ->
-
-                        val newId =
-                            (taskList.maxOfOrNull {
-                                it.id
-                            } ?: 0) + 1
-
-                        val newTask = CareTask(
-
-                            id = newId,
-
-                            petId = pet.id,
-
-                            title = title,
-
-                            time = time,
-
-                            notes = notes,
-
-                            isCompleted = false
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(16.dp)
                         )
-
-                        taskList.add(newTask)
-
-                        LocalStorage.saveTasks(
-                            context,
-                            taskList
-                        )
-
-                        ReminderScheduler.scheduleReminder(
-                            context,
-                            newTask,
-                            pet.name
-                        )
-
-                        navController.popBackStack()
                     }
-                )
+
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+
+                        CareTaskScreen(
+
+                            pet = pet,
+
+                            existingTask = null,
+
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+
+                            onSaveTask = { title, time, notes ->
+
+                                val newTask = CareTask(
+                                    petId = pet.id,
+                                    title = title,
+                                    time = time,
+                                    notes = notes,
+                                    isCompleted = false
+                                )
+
+                                tasksViewModel.addTask(newTask) { savedTask ->
+
+                                    ReminderScheduler.scheduleReminder(
+                                        context,
+                                        savedTask,
+                                        pet.name
+                                    )
+
+                                    navController.popBackStack()
+                                }
+                            }
+                        )
+                    }
+                }
+
+            } else {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    if (homeState.isLoading) {
+
+                        CircularProgressIndicator()
+
+                    } else {
+
+                        Text("Pet unavailable")
+
+                        TextButton(
+                            onClick = {
+                                navController.popBackStack()
+                            }
+                        ) {
+                            Text("Go back")
+                        }
+                    }
+                }
             }
         }
 
-        composable(
+        // EDIT CARE TASK SCREEN
 
+        composable(
             route = "editTask/{petId}/{taskId}",
 
             arguments = listOf(
 
                 navArgument("petId") {
-                    type = NavType.IntType
+                    type = NavType.StringType
                 },
 
                 navArgument("taskId") {
-                    type = NavType.IntType
+                    type = NavType.StringType
                 }
             )
 
         ) { backStackEntry ->
 
             val petId =
-                backStackEntry.arguments?.getInt("petId")
+                backStackEntry.arguments?.getString("petId")
 
             val taskId =
-                backStackEntry.arguments?.getInt("taskId")
+                backStackEntry.arguments?.getString("taskId")
 
             val pet = petList.find {
                 it.id == petId
@@ -491,231 +804,147 @@ fun PawPalMainContent(
 
             if (pet != null && task != null) {
 
-                CareTaskScreen(
+                Column(
+                    modifier = Modifier.fillMaxSize()
+                ) {
 
-                    pet = pet,
+                    tasksState.error?.let { error ->
 
-                    existingTask = task,
-
-                    onBackClick = {
-                        navController.popBackStack()
-                    },
-
-                    onSaveTask = { title, time, notes ->
-
-                        val index = taskList.indexOfFirst {
-                            it.id == task.id
-                        }
-
-                        if (index != -1) {
-
-                            val updatedTask = task.copy(
-                                title = title,
-                                time = time,
-                                notes = notes
-                            )
-
-                            taskList[index] = updatedTask
-
-                            LocalStorage.saveTasks(
-                                context,
-                                taskList
-                            )
-
-                            if (!updatedTask.isCompleted) {
-
-                                ReminderScheduler.scheduleReminder(
-                                    context,
-                                    updatedTask,
-                                    pet.name
-                                )
-
-                            } else {
-
-                                ReminderScheduler.cancelReminder(
-                                    context,
-                                    task.id
-                                )
-                            }
-                        }
-
-                        navController.popBackStack()
-                    },
-
-                    onDeleteTask = {
-
-                        ReminderScheduler.cancelReminder(
-                            context,
-                            task.id
+                        Text(
+                            text = error,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(16.dp)
                         )
-
-                        taskList.removeAll {
-                            it.id == task.id
-                        }
-
-                        LocalStorage.saveTasks(
-                            context,
-                            taskList
-                        )
-
-                        navController.popBackStack()
                     }
-                )
+
+                    Box(
+                        modifier = Modifier.weight(1f)
+                    ) {
+
+                        CareTaskScreen(
+
+                            pet = pet,
+
+                            existingTask = task,
+
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+
+                            onSaveTask = { title, time, notes ->
+
+                                val updatedTask = task.copy(
+                                    title = title,
+                                    time = time,
+                                    notes = notes
+                                )
+
+                                tasksViewModel.updateTask(
+                                    updatedTask
+                                ) {
+
+                                    if (!updatedTask.isCompleted) {
+
+                                        ReminderScheduler.scheduleReminder(
+                                            context,
+                                            updatedTask,
+                                            pet.name
+                                        )
+
+                                    } else {
+
+                                        ReminderScheduler.cancelReminder(
+                                            context,
+                                            task.id
+                                        )
+                                    }
+
+                                    navController.popBackStack()
+                                }
+                            },
+
+                            onDeleteTask = {
+
+                                tasksViewModel.deleteTask(task.id) {
+
+                                    ReminderScheduler.cancelReminder(
+                                        context,
+                                        task.id
+                                    )
+
+                                    navController.popBackStack()
+                                }
+                            }
+                        )
+                    }
+                }
+
+            } else {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    if (
+                        homeState.isLoading ||
+                        tasksState.isLoading
+                    ) {
+
+                        CircularProgressIndicator()
+
+                    } else {
+
+                        Text(
+                            text = tasksState.error
+                                ?: "Task unavailable"
+                        )
+
+                        TextButton(
+                            onClick = {
+                                navController.popBackStack()
+                            }
+                        ) {
+                            Text("Go back")
+                        }
+                    }
+                }
             }
         }
 
+        // ONLINE TIPS SCREEN
+
         composable("tips") {
-            TipsScreen()
+            TipsScreen(onBackClick = { navController.popBackStack() })
         }
     }
 }
+
+// LOGIN AND REGISTRATION SCREEN
 
 @Composable
 private fun PawPalRegistrationScreen(
     loginViewModel: LoginViewModel
 ) {
-
     val state by loginViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    var email by remember {
-        mutableStateOf("")
-    }
-
-    var password by remember {
-        mutableStateOf("")
-    }
-
-    Column(
-
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-
-    ) {
-
-        Spacer(
-            modifier = Modifier.height(40.dp)
-        )
-
-        Text(
-            text = "Welcome to PawPal",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Text(
-            text = "Sign in or create your account",
-            style = MaterialTheme.typography.bodyLarge
-        )
-
-        OutlinedTextField(
-
-            value = email,
-
-            onValueChange = {
-                email = it
-            },
-
-            label = {
-                Text("Email")
-            },
-
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email
-            ),
-
-            singleLine = true,
-
-            enabled = !state.isLoading,
-
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-
-            value = password,
-
-            onValueChange = {
-                password = it
-            },
-
-            label = {
-                Text("Password")
-            },
-
-            supportingText = {
-                Text("At least 6 characters")
-            },
-
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password
-            ),
-
-            visualTransformation =
-                PasswordVisualTransformation(),
-
-            singleLine = true,
-
-            enabled = !state.isLoading,
-
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        state.error?.let {
-
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error
-            )
+    LoginScreen(
+        isLoading = state.isLoading,
+        errorMessage = state.error,
+        onSignIn = { email, password ->
+            loginViewModel.signIn(email, password)
+        },
+        onSignUp = { email, password ->
+            loginViewModel.signUp(email, password)
         }
-
-        if (state.isLoading) {
-
-            CircularProgressIndicator()
-        }
-
-        Button(
-
-            enabled = !state.isLoading,
-
-            modifier = Modifier.fillMaxWidth(),
-
-            onClick = {
-                loginViewModel.signIn(
-                    email,
-                    password
-                )
-            }
-
-        ) {
-            Text("Sign in")
-        }
-
-        OutlinedButton(
-
-            enabled = !state.isLoading,
-
-            modifier = Modifier.fillMaxWidth(),
-
-            onClick = {
-                loginViewModel.signUp(
-                    email,
-                    password
-                )
-            }
-
-        ) {
-            Text("Create account")
-        }
-    }
+    )
 }
 
-// Sign out button with confirmation dialog
+// SIGN OUT BUTTON WITH CONFIRMATION DIALOG
 
 @Composable
 fun SignOutButton(

@@ -1,6 +1,6 @@
 package com.example.pawpal.di
-
-import com.example.pawpal.ApiService
+//сетевые зависимости.
+import com.example.pawpal.data.remote.ApiService
 import okhttp3.OkHttpClient
 import org.koin.dsl.module
 import retrofit2.Retrofit
@@ -15,7 +15,7 @@ val networkModule = module {
 
     single {
         Retrofit.Builder()
-            .baseUrl("https://dummyjson.com/")
+            .baseUrl("https://raw.githubusercontent.com/")
             .client(get())
             .addConverterFactory(GsonConverterFactory.create())
             .build()

@@ -2,6 +2,8 @@ package com.example.pawpal.domain.model
 
 data class Tip(
     val id: Int,
-    val text: String,
-    val author: String
+    val animal: String,
+    val category: String,
+    val title: String,
+    val text: String
 )

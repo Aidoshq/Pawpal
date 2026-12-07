@@ -1,5 +1,6 @@
-
 package com.example.pawpal
+
+import com.example.pawpal.domain.model.CareTask
 
 import android.content.Context
 import android.util.Log
@@ -33,6 +34,7 @@ object ReminderScheduler {
                 )
 
             val selectedTime = Calendar.getInstance().apply {
+
                 val parsedCalendar = Calendar.getInstance().apply {
                     time = parsedTime
                 }
@@ -41,16 +43,19 @@ object ReminderScheduler {
                     Calendar.HOUR_OF_DAY,
                     parsedCalendar.get(Calendar.HOUR_OF_DAY)
                 )
+
                 set(
                     Calendar.MINUTE,
                     parsedCalendar.get(Calendar.MINUTE)
                 )
+
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
             }
 
             // If the selected time has passed,
             // schedule for tomorrow.
+
             if (
                 selectedTime.timeInMillis <=
                 System.currentTimeMillis()
@@ -64,7 +69,7 @@ object ReminderScheduler {
             val inputData = Data.Builder()
                 .putString("title", task.title)
                 .putString("petName", petName)
-                .putInt("taskId", task.id)
+                .putString("taskId", task.id)
                 .build()
 
             val reminderRequest =
@@ -100,7 +105,7 @@ object ReminderScheduler {
 
     fun cancelReminder(
         context: Context,
-        taskId: Int
+        taskId: String
     ) {
         WorkManager.getInstance(context)
             .cancelUniqueWork("pawpal_task_$taskId")
